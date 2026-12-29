@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
+import BillDetail from './BillDetail'
 
 function App() {
   const [bills, setBills] = useState([])
   const [title, setTitle] = useState('')
+  const [selectedId, setSelectedId] = useState(null)
 
   useEffect(() => {
     fetch('http://localhost:5001/bills')
@@ -39,9 +41,13 @@ function App() {
       </form>
       <ul>
         {bills.map(bill => (
-          <li key={bill.id}>{bill.title}</li>
+          <li key={bill.id}>
+            <button onClick={() => setSelectedId(bill.id)}>{bill.title}</button>
+          </li>
         ))}
       </ul>
+
+      {selectedId && <BillDetail billId={selectedId} />}
     </div>
   )
 }
