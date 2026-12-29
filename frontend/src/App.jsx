@@ -42,7 +42,12 @@ function App() {
       <ul>
         {bills.map(bill => (
           <li key={bill.id}>
-            <button onClick={() => setSelectedId(bill.id)}>{bill.title}</button>
+            <button
+              className={bill.id === selectedId ? 'selected' : ''}
+              onClick={() => setSelectedId(bill.id)}
+            >
+              {bill.title}
+            </button>
           </li>
         ))}
       </ul>

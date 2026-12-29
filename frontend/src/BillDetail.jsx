@@ -98,7 +98,7 @@ function BillDetail({ billId }) {
     <div>
       <h2>{bill.title}</h2>
 
-      {error !== '' && <p>Error: {error}</p>}
+      {error !== '' && <p className="error">Error: {error}</p>}
 
       <h3>Items</h3>
       <ul>
@@ -181,7 +181,7 @@ function BillDetail({ billId }) {
 
       <h3>Who owes who</h3>
       {Math.abs(gap) > 0.01 && (
-        <p>
+        <p className="warning">
           Heads up: payments are ${Math.abs(gap).toFixed(2)}{' '}
           {gap > 0 ? 'short of' : 'over'} the bill total.
         </p>
