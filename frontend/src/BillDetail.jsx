@@ -5,8 +5,17 @@ const API = 'http://localhost:5001'
 function BillDetail({ billId }) {
   const [bill, setBill] = useState(null)
   const [settlement, setSettlement] = useState(null)
+  const [people, setPeople] = useState([])
   const [tipInput, setTipInput] = useState('')
   const [version, setVersion] = useState(0)
+  const [error, setError] = useState('')
+
+  const [itemName, setItemName] = useState('')
+  const [itemPrice, setItemPrice] = useState('')
+  const [itemPeople, setItemPeople] = useState('')
+
+  const [payPerson, setPayPerson] = useState('')
+  const [payAmount, setPayAmount] = useState('')
 
   useEffect(() => {
     fetch(`${API}/bills/${billId}`)
@@ -19,16 +28,63 @@ function BillDetail({ billId }) {
     fetch(`${API}/bills/${billId}/settlement`)
       .then(response => response.json())
       .then(data => setSettlement(data))
+
+    fetch(`${API}/people`)
+      .then(response => response.json())
+      .then(data => setPeople(data))
   }, [billId, version])
 
-  function saveTip() {
-    fetch(`${API}/bills/${billId}/tip`, {
-      method: 'PUT',
+  function send(url, method, body, onSuccess) {
+    setError('')
+    fetch(url, {
+      method: method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tip_amount: Number(tipInput) })
+      body: JSON.stringify(body)
     })
-      .then(response => response.json())
-      .then(() => setVersion(v => v + 1))
+      .then(response => response.json().then(data => ({ ok: response.ok, data: data })))
+      .then(result => {
+        if (result.ok) {
+          onSuccess()
+          setVersion(v => v + 1)
+        } else {
+          setError(result.data.error)
+        }
+      })
+  }
+
+  function saveTip() {
+    send(`${API}/bills/${billId}/tip`, 'PUT', { tip_amount: Number(tipInput) }, () => {})
+  }
+
+  function addItem(event) {
+    event.preventDefault()
+    const names = itemPeople
+      .split(',')
+      .map(name => name.trim())
+      .filter(name => name !== '')
+    send(
+      `${API}/bills/${billId}/items`,
+      'POST',
+      { name: itemName, price: Number(itemPrice), people: names },
+      () => {
+        setItemName('')
+        setItemPrice('')
+        setItemPeople('')
+      }
+    )
+  }
+
+  function addPayment(event) {
+    event.preventDefault()
+    send(
+      `${API}/bills/${billId}/payments`,
+      'POST',
+      { person: payPerson, amount: Number(payAmount) },
+      () => {
+        setPayPerson('')
+        setPayAmount('')
+      }
+    )
   }
 
   if (bill === null || settlement === null) {
@@ -42,6 +98,8 @@ function BillDetail({ billId }) {
     <div>
       <h2>{bill.title}</h2>
 
+      {error !== '' && <p>Error: {error}</p>}
+
       <h3>Items</h3>
       <ul>
         {bill.items.map(item => (
@@ -50,6 +108,27 @@ function BillDetail({ billId }) {
           </li>
         ))}
       </ul>
+      <form onSubmit={addItem}>
+        <input
+          value={itemName}
+          onChange={event => setItemName(event.target.value)}
+          placeholder="Item name"
+        />
+        <input
+          value={itemPrice}
+          onChange={event => setItemPrice(event.target.value)}
+          placeholder="Price"
+        />
+        <input
+          value={itemPeople}
+          onChange={event => setItemPeople(event.target.value)}
+          placeholder="Shared by (Alice, Bob)"
+        />
+        <button type="submit">Add item</button>
+      </form>
+      {people.length > 0 && (
+        <p>People so far: {people.map(p => p.name).join(', ')}</p>
+      )}
 
       <h3>Payments</h3>
       <ul>
@@ -59,6 +138,25 @@ function BillDetail({ billId }) {
           </li>
         ))}
       </ul>
+      <form onSubmit={addPayment}>
+        <input
+          value={payPerson}
+          onChange={event => setPayPerson(event.target.value)}
+          placeholder="Who paid"
+          list="people-list"
+        />
+        <datalist id="people-list">
+          {people.map(p => (
+            <option key={p.id} value={p.name} />
+          ))}
+        </datalist>
+        <input
+          value={payAmount}
+          onChange={event => setPayAmount(event.target.value)}
+          placeholder="Amount"
+        />
+        <button type="submit">Add payment</button>
+      </form>
 
       <h3>Tip</h3>
       <p>Food total before tax: ${subtotal.toFixed(2)}</p>
