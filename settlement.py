@@ -1,18 +1,21 @@
-def calculate_shares(items, tax_rate, tip_rate):
+def calculate_shares(items, tax_rate, tip_amount):
     subtotals = {}
     for price, names in items:
         share = price / len(names)
         for name in names:
             subtotals[name] = subtotals.get(name, 0) + share
 
-    return {
-        name: round(subtotal * (1 + tax_rate + tip_rate), 2)
-        for name, subtotal in subtotals.items()
-    }
+    total_subtotal = sum(subtotals.values())
+
+    shares = {}
+    for name, subtotal in subtotals.items():
+        tip_share = tip_amount * subtotal / total_subtotal
+        shares[name] = round(subtotal * (1 + tax_rate) + tip_share, 2)
+    return shares
 
 
-def calculate_balances(items, tax_rate, tip_rate, payments):
-    shares = calculate_shares(items, tax_rate, tip_rate)
+def calculate_balances(items, tax_rate, tip_amount, payments):
+    shares = calculate_shares(items, tax_rate, tip_amount)
     balances = {}
     for name in sorted(set(shares) | set(payments)):
         balances[name] = round(shares.get(name, 0) - payments.get(name, 0), 2)
@@ -42,7 +45,7 @@ def settle_up(balances):
 
 if __name__ == "__main__":
     items = [(24.00, ["Alice", "Bob"]), (15.00, ["Alice"]), (12.00, ["Charlie"])]
-    balances = calculate_balances(items, 0.13, 0.15, {"Alice": 65.28})
-    print(calculate_shares(items, 0.13, 0.15))
+    balances = calculate_balances(items, 0.13, 9.00, {"Alice": 66.63})
+    print(calculate_shares(items, 0.13, 9.00))
     print(balances)
     print(settle_up(balances))

@@ -18,7 +18,7 @@ class Bill(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(100), nullable=False)
     tax_rate = db.Column(db.Float, default=0.13)
-    tip_rate = db.Column(db.Float, default=0.15)
+    tip_amount = db.Column(db.Float, default=0)
     items = db.relationship('Item', backref='bill')
     payments = db.relationship('Payment', backref='bill')
 
@@ -51,17 +51,16 @@ def create_bill():
     data = request.get_json(silent=True) or {}
     title = data.get("title")
 
-    if not isinstance(title, str) or not title.strip(): 
+    if not isinstance(title, str) or not title.strip():
         return jsonify({"error": "title is required"}), 400
     if len(title) > 100:
         return jsonify({"error": "title must be 100 characters or less"}), 400
 
     tax_rate = data.get("tax_rate", 0.13)
-    tip_rate = data.get("tip_rate", 0.15)
-    if not is_valid_rate(tax_rate) or not is_valid_rate(tip_rate):
-        return jsonify({"error": "tax_rate and tip_rate must be numbers between 0 and 1"}), 400
+    if not is_valid_rate(tax_rate):
+        return jsonify({"error": "tax_rate must be a number between 0 and 1"}), 400
 
-    bill = Bill(title=title.strip(), tax_rate=tax_rate, tip_rate=tip_rate) 
+    bill = Bill(title=title.strip(), tax_rate=tax_rate)
     db.session.add(bill)
     db.session.commit()
 
@@ -69,14 +68,14 @@ def create_bill():
         "id": bill.id,
         "title": bill.title,
         "tax_rate": bill.tax_rate,
-        "tip_rate": bill.tip_rate
+        "tip_amount": bill.tip_amount
     }), 201
 
 @app.route("/bills")
 def get_bills():
     bills = Bill.query.all()
     return jsonify([
-        {"id": b.id, "title": b.title, "tax_rate": b.tax_rate, "tip_rate": b.tip_rate}
+        {"id": b.id, "title": b.title, "tax_rate": b.tax_rate, "tip_amount": b.tip_amount}
         for b in bills
     ])
 
@@ -137,7 +136,7 @@ def add_item(bill_id):
             person = Person(name=n)
             db.session.add(person)
         people.append(person)
-    
+
     item = Item(name=name, price=price, bill=bill)
     item.people.extend(people)
     db.session.add(item)
@@ -196,7 +195,7 @@ def get_bill(bill_id):
         "id": bill.id,
         "title": bill.title,
         "tax_rate": bill.tax_rate,
-        "tip_rate": bill.tip_rate,
+        "tip_amount": bill.tip_amount,
         "items": [
             {
                 "id": i.id,
@@ -216,6 +215,23 @@ def get_bill(bill_id):
         ]
     })
 
+@app.route("/bills/<int:bill_id>/tip", methods=["PUT"])
+def set_tip(bill_id):
+    bill = db.session.get(Bill, bill_id)
+    if bill is None:
+        return jsonify({"error": "bill not found"}), 404
+
+    data = request.get_json(silent=True) or {}
+    tip = data.get("tip_amount")
+
+    if isinstance(tip, bool) or not isinstance(tip, (int, float)) or tip < 0:
+        return jsonify({"error": "tip_amount must be a number that is 0 or more"}), 400
+
+    bill.tip_amount = tip
+    db.session.commit()
+
+    return jsonify({"id": bill.id, "tip_amount": bill.tip_amount})
+
 @app.route("/bills/<int:bill_id>/settlement")
 def get_settlement(bill_id):
     bill = db.session.get(Bill, bill_id)
@@ -233,7 +249,7 @@ def get_settlement(bill_id):
         name = pay.person.name
         payments[name] = payments.get(name, 0) + pay.amount_paid
 
-    balances = calculate_balances(items, bill.tax_rate, bill.tip_rate, payments)
+    balances = calculate_balances(items, bill.tax_rate, bill.tip_amount, payments)
     transfers = settle_up(balances)
 
     return jsonify({
