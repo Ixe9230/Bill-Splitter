@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 
 import { API } from './config'
 
-function BillDetail({ billId }) {
+function BillDetail({ billId, onChange }) {
   const [bill, setBill] = useState(null)
   const [settlement, setSettlement] = useState(null)
   const [tipInput, setTipInput] = useState('')
@@ -43,6 +43,7 @@ function BillDetail({ billId }) {
         if (result.ok) {
           onSuccess()
           setVersion(v => v + 1)
+          onChange()
         } else {
           setError(result.data.error)
         }
@@ -115,8 +116,6 @@ function BillDetail({ billId }) {
 
   return (
     <div>
-      <h2>{bill.title}</h2>
-
       {error !== '' && <p className="error">Error: {error}</p>}
 
       <h3>People</h3>
@@ -144,7 +143,7 @@ function BillDetail({ billId }) {
           onChange={event => setNewPerson(event.target.value)}
           placeholder="Add a person"
         />
-        <button type="submit">Add</button>
+        <button type="submit" className="primary">Add</button>
       </form>
 
       <h3>Items</h3>
@@ -237,13 +236,13 @@ function BillDetail({ billId }) {
           </button>
         ))}
       </div>
-      <div>
+      <div className="tip-row">
         $
         <input
           value={tipInput}
           onChange={event => setTipInput(event.target.value)}
         />
-        <button onClick={saveTip}>Save tip</button>
+        <button className="primary" onClick={saveTip}>Save tip</button>
       </div>
 
       <h3>Who owes who</h3>

@@ -95,7 +95,15 @@ def create_bill():
 def get_bills():
     bills = Bill.query.all()
     return jsonify([
-        {"id": b.id, "title": b.title, "tax_rate": b.tax_rate, "tip_amount": b.tip_amount}
+        {
+            "id": b.id,
+            "title": b.title,
+            "tax_rate": b.tax_rate,
+            "tip_amount": b.tip_amount,
+            "people": len(people_on_bill(b)),
+            "items": len(b.items),
+            "total": round(sum(i.price for i in b.items) * (1 + b.tax_rate) + b.tip_amount, 2)
+        }
         for b in bills
     ])
 
