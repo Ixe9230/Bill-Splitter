@@ -60,7 +60,7 @@ function App() {
           <li key={bill.id}>
             <button
               className={bill.id === selectedId ? 'selected' : ''}
-              onClick={() => setSelectedId(bill.id)}
+              onClick={() => setSelectedId(bill.id === selectedId ? null : bill.id)}
             >
               {bill.title}
             </button>
