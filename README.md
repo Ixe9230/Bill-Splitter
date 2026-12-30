@@ -4,20 +4,45 @@ A web app that splits a restaurant bill among a group. It handles shared items, 
 
 Built with a Flask REST API, a SQLite database, and a React frontend.
 
+<p align="center">
+  <img src="screenshots/bill-detail.png" alt="A bill open in Bill Splitter, showing people, items, payments, tip, and who owes who" width="800">
+</p>
+
 ## Features
 
-- Create bills and add items, recording who shared each one
-- Record who paid what upfront, including several payments from the same person
+- Create bills, search them, and delete them (with an on-page confirmation)
+- Every bill has its own list of people, so nothing is shared between bills
+- Add items and pick who shared each one, or tap "Everyone"
+- Record who paid what upfront, including several payments from the same person, and remove a payment if it was a mistake
 - Enter the tip as a dollar amount, with one-click buttons for 15%, 18%, and 20%
 - See each person's balance and the payments that settle the bill
-- A warning when the payments don't match the bill total
+- A warning when the payments are short of the bill total
+- When the payments add up to more than the bill, record who took the leftover cash back as change
+- A "Show calculations" section that explains each person's total step by step
+- Dark and light mode, and a layout that works on a phone
 - JSON input validation with clear error messages and HTTP status codes
+
+## Screenshots
+
+<p align="center">
+  <img src="screenshots/bills-list.png" alt="The list of bills" width="800">
+</p>
+
+<p align="center">
+  <img src="screenshots/calculations.png" alt="The step-by-step calculations for each person" width="800">
+</p>
+
+<p align="center">
+  <img src="screenshots/light-mode.png" alt="Light mode" width="400">
+  &nbsp;&nbsp;
+  <img src="screenshots/mobile.png" alt="Phone layout" width="200">
+</p>
 
 ## Tech stack
 
 - Python 3, Flask, Flask-SQLAlchemy, Flask-CORS
 - SQLite
-- React (Vite)
+- React (Vite), plain CSS
 - pytest
 
 ## How it works
@@ -27,6 +52,8 @@ Built with a Flask REST API, a SQLite database, and a React frontend.
 3. The tip is a dollar amount, split in proportion to what each person ordered.
 4. What each person already paid is subtracted from what they owe. A positive balance means the person still owes money, and a negative balance means they are owed money.
 5. A matching step pairs people who owe with people who are owed and produces the payments that settle the bill.
+
+If the payments add up to more than the bill, the extra money has to have gone somewhere. Recording "who took the change back" saves it as a negative payment, so the balances add up to $0 again.
 
 The settlement math lives in `settlement.py` and has no Flask or database code in it, so it can be tested on its own.
 
@@ -41,8 +68,7 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 
-python app.py                  # creates the database (run once)
-flask run --debug --port 5001  # starts the API
+flask run --debug --port 5001  # starts the API (the database is created automatically)
 ```
 
 Frontend (in a second terminal):
@@ -53,7 +79,7 @@ npm install
 npm run dev
 ```
 
-The API runs at `http://127.0.0.1:5001` and the app at `http://localhost:5173`.
+The API runs at `http://127.0.0.1:5001` and the app at `http://localhost:5173`. To point the frontend at a different API, set the `VITE_API_URL` environment variable.
 
 ## Running the tests
 
@@ -66,11 +92,16 @@ python -m pytest tests
 | Method | Endpoint | Description |
 |---|---|---|
 | POST | `/bills` | Create a bill |
-| GET | `/bills` | List all bills |
-| GET | `/bills/<id>` | One bill with its items, who shares each, and its payments |
+| GET | `/bills` | List all bills with their people count, item count, and total |
+| GET | `/bills/<id>` | One bill with its people, items, who shares each, and its payments |
+| DELETE | `/bills/<id>` | Delete a bill and everything on it |
 | PUT | `/bills/<id>/tip` | Set the tip amount for a bill |
+| POST | `/bills/<id>/people` | Add a person to a bill |
+| DELETE | `/bills/<id>/people/<person_id>` | Remove a person from a bill |
 | POST | `/bills/<id>/items` | Add an item to a bill |
 | POST | `/bills/<id>/payments` | Record a payment |
+| DELETE | `/bills/<id>/payments/<payment_id>` | Remove a payment |
+| POST | `/bills/<id>/change` | Record change that someone took back |
 | GET | `/bills/<id>/settlement` | Balances and the payments that settle the bill |
 | POST | `/people` | Create a person |
 | GET | `/people` | List all people |
@@ -81,8 +112,8 @@ Errors come back as JSON, like `{"error": "bill not found"}`, with one of these 
 |---|---|
 | 201 | Created |
 | 400 | Invalid input |
-| 404 | Bill not found |
-| 409 | That name already exists |
+| 404 | Bill or payment not found |
+| 409 | Name already exists, already on the bill, or the person is still on an item or payment |
 
 ### Request bodies
 
@@ -98,7 +129,13 @@ Set the tip in dollars (0 or more):
 {"tip_amount": 9}
 ```
 
-Add an item (people who do not exist yet are created automatically):
+Add a person to a bill:
+
+```json
+{"name": "Alice"}
+```
+
+Add an item (people who do not exist yet are created automatically and added to the bill):
 
 ```json
 {"name": "Pizza", "price": 24, "people": ["Alice", "Bob"]}
@@ -108,6 +145,12 @@ Record a payment:
 
 ```json
 {"person": "Alice", "amount": 40}
+```
+
+Record change that someone took back (the person must already be on the bill):
+
+```json
+{"person": "Alice", "amount": 10}
 ```
 
 ### Example: a full dinner
@@ -131,31 +174,20 @@ Alice and Bob overpaid, so they are owed money, and Charlie owes the rest.
 
 ## Database
 
-Four tables plus a junction table:
+Four tables plus two junction tables:
 
 - `person`: id, name (unique)
 - `bill`: id, title, tax_rate, tip_amount
 - `item`: id, name, price, bill_id (foreign key to `bill`)
-- `payment`: id, amount_paid, person_id and bill_id (foreign keys)
+- `payment`: id, amount_paid, person_id and bill_id (foreign keys). A negative amount means change that the person took back.
 - `item_shares`: person_id and item_id, a many-to-many link between people and items
+- `bill_people`: bill_id and person_id, a many-to-many link between bills and the people on them
 
-A bill has many items and many payments (one-to-many). An item can be shared by many people, and a person can share many items (many-to-many).
+A bill has many items and many payments (one-to-many). An item can be shared by many people, and a person can share many items (many-to-many). The same goes for bills and people.
 
 Balances are not stored. They are calculated from the saved items, payments, and tip each time, so they cannot get out of sync with the data.
 
-## Known limitations
-
-- Money is stored as floats and rounded to cents. Splitting an amount that does not divide evenly can leave a difference of a cent. Storing integer cents or using `Decimal` would fix this.
-- Items, payments, and bills cannot be edited or deleted yet.
-- Names are unique across the whole database, so two different people with the same name count as one.
-- There are no user accounts.
-- There is no migration tool, so changing a table means altering the existing database by hand.
-
-## Future work
-
-- A name picker that suggests existing people and offers to create a new one
-- Saved groups of people who eat together often
-- One-time guests who are not saved
-- Edit and delete endpoints
-- Integer cents for money
-- Deployment
+<img width="2400" height="1440" alt="image" src="https://github.com/user-attachments/assets/192da2ef-43d7-467f-8517-58144c464ade" />
+<img width="2400" height="3000" alt="image" src="https://github.com/user-attachments/assets/b4d123f5-4a27-4040-9039-087fc9bbf13d" />
+<img width="1740" height="1269" alt="image" src="https://github.com/user-attachments/assets/e180967d-6f03-4ae0-9d6e-428494377c2c" />
+<img width="1170" height="2532" alt="image" src="https://github.com/user-attachments/assets/3aa0dd9f-c409-47a1-b8ca-8185c925e4d0" />
