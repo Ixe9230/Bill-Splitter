@@ -1,6 +1,161 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 import { API } from './config'
+
+function Dropdown({ value, onChange, options, placeholder }) {
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(-1)
+  const [pos, setPos] = useState({})
+  const wrapRef = useRef(null)
+  const triggerRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    function onPointerDown(event) {
+      if (wrapRef.current && !wrapRef.current.contains(event.target)) {
+        setOpen(false)
+      }
+    }
+    function onScrollOrResize(event) {
+      if (
+        event.target instanceof Node &&
+        wrapRef.current &&
+        wrapRef.current.contains(event.target)
+      ) {
+        return
+      }
+      setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    window.addEventListener('scroll', onScrollOrResize, true)
+    window.addEventListener('resize', onScrollOrResize)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('scroll', onScrollOrResize, true)
+      window.removeEventListener('resize', onScrollOrResize)
+    }
+  }, [open])
+
+  function openMenu() {
+    const rect = triggerRef.current.getBoundingClientRect()
+    const below = window.innerHeight - rect.bottom - 12
+    const above = rect.top - 12
+    const wanted = Math.min(options.length * 38 + 12, 260)
+    const goUp = below < wanted && above > below
+    if (goUp) {
+      setPos({
+        left: rect.left,
+        minWidth: rect.width,
+        bottom: window.innerHeight - rect.top + 6,
+        maxHeight: Math.min(260, above)
+      })
+    } else {
+      setPos({
+        left: rect.left,
+        minWidth: rect.width,
+        top: rect.bottom + 6,
+        maxHeight: Math.min(260, below)
+      })
+    }
+    setActive(Math.max(options.indexOf(value), 0))
+    setOpen(true)
+  }
+
+  function choose(option) {
+    onChange(option)
+    setOpen(false)
+    triggerRef.current.focus()
+  }
+
+  function onKeyDown(event) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!open) {
+        openMenu()
+        return
+      }
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      setActive(i => (i + step + options.length) % options.length)
+    } else if ((event.key === 'Enter' || event.key === ' ') && open) {
+      event.preventDefault()
+      if (active >= 0) {
+        choose(options[active])
+      }
+    } else if (event.key === 'Escape' && open) {
+      event.preventDefault()
+      setOpen(false)
+    } else if (event.key === 'Tab') {
+      setOpen(false)
+    }
+  }
+
+  return (
+    <div className="dropdown" ref={wrapRef}>
+      <button
+        type="button"
+        ref={triggerRef}
+        className={open ? 'dropdown-trigger open' : 'dropdown-trigger'}
+        onClick={() => (open ? setOpen(false) : openMenu())}
+        onKeyDown={onKeyDown}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className={value === '' ? 'placeholder' : ''}>
+          {value === '' ? placeholder : value}
+        </span>
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      {open && (
+        <ul className="dropdown-menu" role="listbox" style={pos}>
+          {options.map((option, index) => (
+            <li
+              key={option}
+              role="option"
+              aria-selected={option === value}
+              className={
+                (index === active ? 'active ' : '') + (option === value ? 'selected' : '')
+              }
+              onMouseEnter={() => setActive(index)}
+              onClick={() => choose(option)}
+            >
+              {option}
+              {option === value && (
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 function BillDetail({ billId, onChange }) {
   const [bill, setBill] = useState(null)
@@ -284,17 +439,12 @@ function BillDetail({ billId, onChange }) {
         <p className="muted">Add the people above before adding payments.</p>
       ) : (
         <form onSubmit={addPayment}>
-          <select
+          <Dropdown
             value={payPerson}
-            onChange={event => setPayPerson(event.target.value)}
-          >
-            <option value="">Who paid</option>
-            {bill.people.map(person => (
-              <option key={person.id} value={person.name}>
-                {person.name}
-              </option>
-            ))}
-          </select>
+            onChange={setPayPerson}
+            options={bill.people.map(person => person.name)}
+            placeholder="Who paid"
+          />
           <input
             value={payAmount}
             onChange={event => setPayAmount(event.target.value)}
@@ -341,17 +491,12 @@ function BillDetail({ billId, onChange }) {
             else came back as change. Who took it?
           </p>
           <form onSubmit={recordChange}>
-            <select
+            <Dropdown
               value={changePerson}
-              onChange={event => setChangePerson(event.target.value)}
-            >
-              <option value="">Who took it back</option>
-              {bill.people.map(person => (
-                <option key={person.id} value={person.name}>
-                  {person.name}
-                </option>
-              ))}
-            </select>
+              onChange={setChangePerson}
+              options={bill.people.map(person => person.name)}
+              placeholder="Who took it back"
+            />
             <input
               value={changeValue}
               onChange={event => setChangeAmount(event.target.value)}
