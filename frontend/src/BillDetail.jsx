@@ -5,14 +5,15 @@ import { API } from './config'
 function BillDetail({ billId }) {
   const [bill, setBill] = useState(null)
   const [settlement, setSettlement] = useState(null)
-  const [people, setPeople] = useState([])
   const [tipInput, setTipInput] = useState('')
   const [version, setVersion] = useState(0)
   const [error, setError] = useState('')
 
+  const [newPerson, setNewPerson] = useState('')
+
   const [itemName, setItemName] = useState('')
   const [itemPrice, setItemPrice] = useState('')
-  const [itemPeople, setItemPeople] = useState('')
+  const [itemPeople, setItemPeople] = useState([])
 
   const [payPerson, setPayPerson] = useState('')
   const [payAmount, setPayAmount] = useState('')
@@ -28,10 +29,6 @@ function BillDetail({ billId }) {
     fetch(`${API}/bills/${billId}/settlement`)
       .then(response => response.json())
       .then(data => setSettlement(data))
-
-    fetch(`${API}/people`)
-      .then(response => response.json())
-      .then(data => setPeople(data))
   }, [billId, version])
 
   function send(url, method, body, onSuccess) {
@@ -56,12 +53,30 @@ function BillDetail({ billId }) {
     send(`${API}/bills/${billId}/tip`, 'PUT', { tip_amount: Number(tipInput) }, () => {})
   }
 
+  function addPerson(event) {
+    event.preventDefault()
+    send(`${API}/bills/${billId}/people`, 'POST', { name: newPerson }, () => {
+      setNewPerson('')
+    })
+  }
+
+  function removePerson(person) {
+    send(`${API}/bills/${billId}/people/${person.id}`, 'DELETE', null, () => {})
+  }
+
+  function togglePerson(name) {
+    setItemPeople(current =>
+      current.includes(name) ? current.filter(n => n !== name) : [...current, name]
+    )
+  }
+
   function addItem(event) {
     event.preventDefault()
-    const names = itemPeople
-      .split(',')
-      .map(name => name.trim())
-      .filter(name => name !== '')
+    const names = bill.people.map(p => p.name).filter(name => itemPeople.includes(name))
+    if (names.length === 0) {
+      setError('Pick who shared this item')
+      return
+    }
     send(
       `${API}/bills/${billId}/items`,
       'POST',
@@ -69,13 +84,17 @@ function BillDetail({ billId }) {
       () => {
         setItemName('')
         setItemPrice('')
-        setItemPeople('')
+        setItemPeople([])
       }
     )
   }
 
   function addPayment(event) {
     event.preventDefault()
+    if (payPerson === '') {
+      setError('Pick who paid')
+      return
+    }
     send(
       `${API}/bills/${billId}/payments`,
       'POST',
@@ -100,6 +119,34 @@ function BillDetail({ billId }) {
 
       {error !== '' && <p className="error">Error: {error}</p>}
 
+      <h3>People</h3>
+      {bill.people.length === 0 ? (
+        <p className="muted">Nobody yet. Add everyone who's at the table.</p>
+      ) : (
+        <div className="chips">
+          {bill.people.map(person => (
+            <span key={person.id} className="chip">
+              {person.name}
+              <button
+                type="button"
+                onClick={() => removePerson(person)}
+                aria-label={`Remove ${person.name}`}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <form onSubmit={addPerson}>
+        <input
+          value={newPerson}
+          onChange={event => setNewPerson(event.target.value)}
+          placeholder="Add a person"
+        />
+        <button type="submit">Add</button>
+      </form>
+
       <h3>Items</h3>
       <ul>
         {bill.items.map(item => (
@@ -108,26 +155,41 @@ function BillDetail({ billId }) {
           </li>
         ))}
       </ul>
-      <form onSubmit={addItem}>
-        <input
-          value={itemName}
-          onChange={event => setItemName(event.target.value)}
-          placeholder="Item name"
-        />
-        <input
-          value={itemPrice}
-          onChange={event => setItemPrice(event.target.value)}
-          placeholder="Price"
-        />
-        <input
-          value={itemPeople}
-          onChange={event => setItemPeople(event.target.value)}
-          placeholder="Shared by (Alice, Bob)"
-        />
-        <button type="submit">Add item</button>
-      </form>
-      {people.length > 0 && (
-        <p>People so far: {people.map(p => p.name).join(', ')}</p>
+      {bill.people.length === 0 ? (
+        <p className="muted">Add the people above before adding items.</p>
+      ) : (
+        <form onSubmit={addItem}>
+          <input
+            value={itemName}
+            onChange={event => setItemName(event.target.value)}
+            placeholder="Item name"
+          />
+          <input
+            value={itemPrice}
+            onChange={event => setItemPrice(event.target.value)}
+            placeholder="Price"
+          />
+          <div className="pick">
+            <span className="muted">Shared by:</span>
+            {bill.people.map(person => (
+              <button
+                type="button"
+                key={person.id}
+                className={itemPeople.includes(person.name) ? 'on' : ''}
+                onClick={() => togglePerson(person.name)}
+              >
+                {person.name}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setItemPeople(bill.people.map(p => p.name))}
+            >
+              Everyone
+            </button>
+          </div>
+          <button type="submit" className="primary">Add item</button>
+        </form>
       )}
 
       <h3>Payments</h3>
@@ -138,25 +200,29 @@ function BillDetail({ billId }) {
           </li>
         ))}
       </ul>
-      <form onSubmit={addPayment}>
-        <input
-          value={payPerson}
-          onChange={event => setPayPerson(event.target.value)}
-          placeholder="Who paid"
-          list="people-list"
-        />
-        <datalist id="people-list">
-          {people.map(p => (
-            <option key={p.id} value={p.name} />
-          ))}
-        </datalist>
-        <input
-          value={payAmount}
-          onChange={event => setPayAmount(event.target.value)}
-          placeholder="Amount"
-        />
-        <button type="submit">Add payment</button>
-      </form>
+      {bill.people.length === 0 ? (
+        <p className="muted">Add the people above before adding payments.</p>
+      ) : (
+        <form onSubmit={addPayment}>
+          <select
+            value={payPerson}
+            onChange={event => setPayPerson(event.target.value)}
+          >
+            <option value="">Who paid</option>
+            {bill.people.map(person => (
+              <option key={person.id} value={person.name}>
+                {person.name}
+              </option>
+            ))}
+          </select>
+          <input
+            value={payAmount}
+            onChange={event => setPayAmount(event.target.value)}
+            placeholder="Amount"
+          />
+          <button type="submit" className="primary">Add payment</button>
+        </form>
+      )}
 
       <h3>Tip</h3>
       <p className="muted">Food total before tax: ${subtotal.toFixed(2)}</p>

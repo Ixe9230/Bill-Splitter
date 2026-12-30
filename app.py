@@ -21,6 +21,7 @@ class Bill(db.Model):
     tip_amount = db.Column(db.Float, default=0)
     items = db.relationship('Item', backref='bill', cascade='all, delete-orphan')
     payments = db.relationship('Payment', backref='bill', cascade='all, delete-orphan')
+    people = db.relationship('Person', secondary='bill_people', backref='bills')
 
 class Item(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -38,8 +39,25 @@ item_shares = db.Table('item_shares',
                        db.Column('person_id', db.Integer, db.ForeignKey('person.id'), primary_key=True),
                        db.Column('item_id', db.Integer, db.ForeignKey('item.id'), primary_key=True)
                        )
+
+bill_people = db.Table('bill_people',
+                       db.Column('bill_id', db.Integer, db.ForeignKey('bill.id'), primary_key=True),
+                       db.Column('person_id', db.Integer, db.ForeignKey('person.id'), primary_key=True)
+                       )
+
 with app.app_context():
     db.create_all()
+
+def people_on_bill(bill):
+    people = list(bill.people)
+    for item in bill.items:
+        people.extend(item.people)
+    for pay in bill.payments:
+        people.append(pay.person)
+    unique = {}
+    for p in people:
+        unique[p.id] = p
+    return list(unique.values())
 
 def is_valid_rate(value):
     return (
@@ -53,7 +71,7 @@ def create_bill():
     data = request.get_json(silent=True) or {}
     title = data.get("title")
 
-    if not isinstance(title, str) or not title.strip():
+    if not isinstance(title, str) or not title.strip(): 
         return jsonify({"error": "title is required"}), 400
     if len(title) > 100:
         return jsonify({"error": "title must be 100 characters or less"}), 400
@@ -62,7 +80,7 @@ def create_bill():
     if not is_valid_rate(tax_rate):
         return jsonify({"error": "tax_rate must be a number between 0 and 1"}), 400
 
-    bill = Bill(title=title.strip(), tax_rate=tax_rate)
+    bill = Bill(title=title.strip(), tax_rate=tax_rate) 
     db.session.add(bill)
     db.session.commit()
 
@@ -138,6 +156,8 @@ def add_item(bill_id):
             person = Person(name=n)
             db.session.add(person)
         people.append(person)
+        if person not in bill.people:
+            bill.people.append(person)
 
     item = Item(name=name, price=price, bill=bill)
     item.people.extend(people)
@@ -176,6 +196,9 @@ def add_payment(bill_id):
         person = Person(name=person_name)
         db.session.add(person)
 
+    if person not in bill.people:
+        bill.people.append(person)
+
     payment = Payment(amount_paid=amount, person=person, bill=bill)
     db.session.add(payment)
     db.session.commit()
@@ -198,6 +221,7 @@ def get_bill(bill_id):
         "title": bill.title,
         "tax_rate": bill.tax_rate,
         "tip_amount": bill.tip_amount,
+        "people": [{"id": p.id, "name": p.name} for p in people_on_bill(bill)],
         "items": [
             {
                 "id": i.id,
@@ -216,6 +240,56 @@ def get_bill(bill_id):
             for pay in bill.payments
         ]
     })
+
+@app.route("/bills/<int:bill_id>/people", methods=["POST"])
+def add_person_to_bill(bill_id):
+    bill = db.session.get(Bill, bill_id)
+    if bill is None:
+        return jsonify({"error": "bill not found"}), 404
+
+    data = request.get_json(silent=True) or {}
+    name = data.get("name")
+
+    if not isinstance(name, str) or not name.strip():
+        return jsonify({"error": "name is required"}), 400
+    name = name.strip()
+    if len(name) > 50:
+        return jsonify({"error": "name must be 50 characters or less"}), 400
+
+    person = Person.query.filter_by(name=name).first()
+    if person is None:
+        person = Person(name=name)
+        db.session.add(person)
+        db.session.flush()
+
+    if person.id in [p.id for p in people_on_bill(bill)]:
+        return jsonify({"error": f"{name} is already on this bill"}), 409
+
+    bill.people.append(person)
+    db.session.commit()
+
+    return jsonify({"id": person.id, "name": person.name}), 201
+
+@app.route("/bills/<int:bill_id>/people/<int:person_id>", methods=["DELETE"])
+def remove_person_from_bill(bill_id, person_id):
+    bill = db.session.get(Bill, bill_id)
+    if bill is None:
+        return jsonify({"error": "bill not found"}), 404
+
+    person = db.session.get(Person, person_id)
+    if person is None or person.id not in [p.id for p in people_on_bill(bill)]:
+        return jsonify({"error": "that person is not on this bill"}), 404
+
+    on_item = any(person in item.people for item in bill.items)
+    has_payment = any(pay.person_id == person.id for pay in bill.payments)
+    if on_item or has_payment:
+        return jsonify({"error": f"{person.name} is already on an item or payment"}), 409
+
+    if person in bill.people:
+        bill.people.remove(person)
+    db.session.commit()
+
+    return jsonify({"removed": person_id})
 
 @app.route("/bills/<int:bill_id>", methods=["DELETE"])
 def delete_bill(bill_id):
@@ -270,4 +344,3 @@ def get_settlement(bill_id):
         "balances": balances,
         "transfers": transfers
     })
-
