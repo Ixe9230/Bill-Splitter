@@ -186,8 +186,3 @@ Four tables plus two junction tables:
 A bill has many items and many payments (one-to-many). An item can be shared by many people, and a person can share many items (many-to-many). The same goes for bills and people.
 
 Balances are not stored. They are calculated from the saved items, payments, and tip each time, so they cannot get out of sync with the data.
-
-<img width="2400" height="1440" alt="image" src="https://github.com/user-attachments/assets/192da2ef-43d7-467f-8517-58144c464ade" />
-<img width="2400" height="3000" alt="image" src="https://github.com/user-attachments/assets/b4d123f5-4a27-4040-9039-087fc9bbf13d" />
-<img width="1740" height="1269" alt="image" src="https://github.com/user-attachments/assets/e180967d-6f03-4ae0-9d6e-428494377c2c" />
-<img width="1170" height="2532" alt="image" src="https://github.com/user-attachments/assets/3aa0dd9f-c409-47a1-b8ca-8185c925e4d0" />
