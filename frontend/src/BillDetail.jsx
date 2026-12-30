@@ -21,6 +21,8 @@ function BillDetail({ billId, onChange }) {
   const [changePerson, setChangePerson] = useState('')
   const [changeAmount, setChangeAmount] = useState('')
 
+  const [showCalc, setShowCalc] = useState(false)
+
   useEffect(() => {
     fetch(`${API}/bills/${billId}`)
       .then(response => response.json())
@@ -122,6 +124,46 @@ function BillDetail({ billId, onChange }) {
   const gap = Object.values(settlement.balances).reduce((sum, b) => sum + b, 0)
   const overAmount = -gap
   const changeValue = changeAmount !== '' ? changeAmount : overAmount.toFixed(2)
+
+  const round2 = n => Math.round(n * 100) / 100
+  const money = n => '$' + Math.abs(n).toFixed(2)
+  const taxPercent = Math.round(bill.tax_rate * 1000) / 10
+
+  const calc = Object.keys(settlement.balances).map(name => {
+    const lines = bill.items
+      .filter(item => item.people.includes(name))
+      .map(item => ({
+        name: item.name,
+        price: item.price,
+        count: item.people.length,
+        share: item.price / item.people.length
+      }))
+    const food = lines.reduce((sum, line) => sum + line.share, 0)
+    const paidIn = bill.payments
+      .filter(p => p.person === name && p.amount > 0)
+      .reduce((sum, p) => sum + p.amount, 0)
+    const changeBack = bill.payments
+      .filter(p => p.person === name && p.amount < 0)
+      .reduce((sum, p) => sum - p.amount, 0)
+    const paid = paidIn - changeBack
+    const balance = settlement.balances[name]
+    const owed = round2(balance + paid)
+
+    const foodShown = round2(food)
+    let taxShown = round2(food * bill.tax_rate)
+    let tipShown = 0
+    if (bill.tip_amount > 0) {
+      tipShown = round2(owed - foodShown - taxShown)
+      if (tipShown < 0) {
+        taxShown = round2(taxShown + tipShown)
+        tipShown = 0
+      }
+    } else {
+      taxShown = round2(owed - foodShown)
+    }
+
+    return { name, lines, foodShown, taxShown, tipShown, paidIn, changeBack, paid, balance, owed }
+  })
 
   function recordChange(event) {
     event.preventDefault()
@@ -329,6 +371,88 @@ function BillDetail({ billId, onChange }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {bill.items.length > 0 && (
+        <div className="calc-wrap">
+          <button
+            type="button"
+            className={showCalc ? 'calc-toggle open' : 'calc-toggle'}
+            onClick={() => setShowCalc(!showCalc)}
+            aria-expanded={showCalc}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+            {showCalc ? 'Hide calculations' : 'Show calculations'}
+          </button>
+
+          <div className={showCalc ? 'calc open' : 'calc'} aria-hidden={!showCalc}>
+            <div className="calc-inner">
+              <div className="calc-body">
+                <div>
+                  Each item is split evenly between the people who shared it.
+                  {bill.tax_rate > 0 && ` Tax (${taxPercent}%) is added to each person's food.`}
+                  {bill.tip_amount > 0
+                    ? ` The ${money(bill.tip_amount)} tip is split by how much food each person had.`
+                    : ' No tip.'}
+                </div>
+
+                {calc.map(person => (
+                  <div key={person.name} className="calc-person">
+                    <strong>{person.name}</strong>
+                    {person.lines.length === 0 && <div>Didn't share any items.</div>}
+                    {person.lines.map((line, index) => (
+                      <div key={index}>
+                        {line.name}: {money(line.price)}
+                        {line.count > 1 && ` ÷ ${line.count} = ${money(line.share)}`}
+                      </div>
+                    ))}
+                    {person.lines.length > 0 && (
+                      <div>
+                        Food {money(person.foodShown)}
+                        {person.taxShown > 0 && ` + tax ${money(person.taxShown)}`}
+                        {person.tipShown > 0 && ` + tip ${money(person.tipShown)}`}
+                        {' = '}
+                        {money(person.owed)} owed
+                      </div>
+                    )}
+                    <div>
+                      {person.changeBack > 0
+                        ? `Paid ${money(person.paidIn)}, took back ${money(person.changeBack)} as change = ${money(person.paid)} paid`
+                        : `Paid ${money(person.paid)}`}
+                    </div>
+                    <div>
+                      {money(person.owed)} owed − {money(person.paid)} paid →{' '}
+                      {person.balance > 0.005
+                        ? `owes ${money(person.balance)}`
+                        : person.balance < -0.005
+                          ? `is owed ${money(person.balance)}`
+                          : 'all settled'}
+                    </div>
+                  </div>
+                ))}
+
+                <div className="calc-person">
+                  {Math.abs(gap) <= 0.01
+                    ? "Then the people who owe pay the people who are owed until everyone is at $0.00. All the balances add up to $0.00, so these payments settle the whole bill."
+                    : "The balances don't add up to $0.00 yet because the payments don't match the bill total (see the note above), so these payments don't settle everything yet."}
+                </div>
+                <div>Amounts are rounded to the nearest cent, so they can be a cent off.</div>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

@@ -656,3 +656,72 @@ li.split {
     transition: none;
   }
 }
+
+/* ---------- calculations ---------- */
+
+.calc-wrap {
+  margin-top: 4px;
+}
+
+.calc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.calc-toggle:hover {
+  color: var(--text);
+}
+
+.calc-toggle svg {
+  transition: transform 250ms ease;
+}
+
+.calc-toggle.open svg {
+  transform: rotate(180deg);
+}
+
+.calc {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 250ms ease, opacity 250ms ease;
+}
+
+.calc.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.calc-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.calc-body {
+  padding-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.calc-person {
+  margin-top: 10px;
+}
+
+.calc-person strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calc,
+  .calc-toggle svg {
+    transition: none;
+  }
+}
