@@ -641,3 +641,18 @@ li.split {
     padding: 4px 14px 24px;
   }
 }
+
+/* ---------- open / close animation ---------- */
+
+.collapse {
+  height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: height 300ms ease, opacity 300ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapse {
+    transition: none;
+  }
+}

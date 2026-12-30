@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import BillDetail from './BillDetail'
 import { API } from './config'
 
@@ -90,6 +90,54 @@ function LogoIcon() {
       <circle cx="12" cy="6" r="1.3" fill="currentColor" />
       <circle cx="12" cy="18" r="1.3" fill="currentColor" />
     </Svg>
+  )
+}
+
+function Collapse({ open, children }) {
+  const [mounted, setMounted] = useState(open)
+  const outerRef = useRef(null)
+  const innerRef = useRef(null)
+
+  if (open && !mounted) {
+    setMounted(true)
+  }
+
+  useEffect(() => {
+    const outer = outerRef.current
+    const inner = innerRef.current
+    if (!outer || !inner) {
+      return
+    }
+    if (!open) {
+      outer.style.height = '0px'
+      outer.style.opacity = '0'
+      return
+    }
+    function update() {
+      outer.style.height = inner.offsetHeight + 'px'
+      outer.style.opacity = '1'
+    }
+    const observer = new ResizeObserver(update)
+    observer.observe(inner)
+    return () => observer.disconnect()
+  }, [open, mounted])
+
+  useEffect(() => {
+    if (open) {
+      return
+    }
+    const timer = setTimeout(() => setMounted(false), 350)
+    return () => clearTimeout(timer)
+  }, [open])
+
+  if (!mounted) {
+    return null
+  }
+
+  return (
+    <div className="collapse" ref={outerRef}>
+      <div ref={innerRef}>{children}</div>
+    </div>
   )
 }
 
@@ -296,11 +344,11 @@ function App() {
                 </span>
               </div>
 
-              {bill.id === selectedId && (
+              <Collapse open={bill.id === selectedId}>
                 <div className="detail">
                   <BillDetail billId={bill.id} onChange={loadBills} />
                 </div>
-              )}
+              </Collapse>
             </div>
           ))}
         </div>
