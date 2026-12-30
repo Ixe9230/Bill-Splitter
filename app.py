@@ -19,8 +19,8 @@ class Bill(db.Model):
     title = db.Column(db.String(100), nullable=False)
     tax_rate = db.Column(db.Float, default=0.13)
     tip_amount = db.Column(db.Float, default=0)
-    items = db.relationship('Item', backref='bill')
-    payments = db.relationship('Payment', backref='bill')
+    items = db.relationship('Item', backref='bill', cascade='all, delete-orphan')
+    payments = db.relationship('Payment', backref='bill', cascade='all, delete-orphan')
 
 class Item(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -216,6 +216,17 @@ def get_bill(bill_id):
             for pay in bill.payments
         ]
     })
+
+@app.route("/bills/<int:bill_id>", methods=["DELETE"])
+def delete_bill(bill_id):
+    bill = db.session.get(Bill, bill_id)
+    if bill is None:
+        return jsonify({"error": "bill not found"}), 404
+
+    db.session.delete(bill)
+    db.session.commit()
+
+    return jsonify({"deleted": bill_id})
 
 @app.route("/bills/<int:bill_id>/tip", methods=["PUT"])
 def set_tip(bill_id):

@@ -29,6 +29,21 @@ function App() {
       })
   }
 
+  function deleteBill(bill) {
+    if (!window.confirm(`Delete "${bill.title}"? Its items and payments will be deleted too.`)) {
+      return
+    }
+    fetch(`${API}/bills/${bill.id}`, { method: 'DELETE' })
+      .then(response => {
+        if (response.ok) {
+          setBills(bills.filter(b => b.id !== bill.id))
+          if (selectedId === bill.id) {
+            setSelectedId(null)
+          }
+        }
+      })
+  }
+
   return (
     <div>
       <h1>Bill Splitter</h1>
@@ -48,6 +63,9 @@ function App() {
               onClick={() => setSelectedId(bill.id)}
             >
               {bill.title}
+            </button>
+            <button className="delete" onClick={() => deleteBill(bill)}>
+              Delete
             </button>
           </li>
         ))}
