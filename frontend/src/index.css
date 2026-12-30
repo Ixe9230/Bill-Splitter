@@ -237,9 +237,6 @@ body {
 }
 
 .cell-name {
-  display: flex;
-  align-items: center;
-  gap: 14px;
   min-width: 0;
   font-size: 17px;
   font-weight: 600;
@@ -249,17 +246,6 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.avatar {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  color: #ffffff;
-  font-weight: 700;
 }
 
 .col-action {
@@ -480,6 +466,46 @@ p.warning {
   font-size: 12px;
   font-weight: 400;
   color: var(--muted);
+}
+
+li.split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.remove-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.remove-btn:hover {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.change-box {
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.change-box p {
+  margin: 0 0 8px;
+}
+
+.change-box form {
+  margin: 0;
 }
 
 .tip-row {

@@ -18,6 +18,9 @@ function BillDetail({ billId, onChange }) {
   const [payPerson, setPayPerson] = useState('')
   const [payAmount, setPayAmount] = useState('')
 
+  const [changePerson, setChangePerson] = useState('')
+  const [changeAmount, setChangeAmount] = useState('')
+
   useEffect(() => {
     fetch(`${API}/bills/${billId}`)
       .then(response => response.json())
@@ -63,6 +66,10 @@ function BillDetail({ billId, onChange }) {
 
   function removePerson(person) {
     send(`${API}/bills/${billId}/people/${person.id}`, 'DELETE', null, () => {})
+  }
+
+  function removePayment(payment) {
+    send(`${API}/bills/${billId}/payments/${payment.id}`, 'DELETE', null, () => {})
   }
 
   function togglePerson(name) {
@@ -113,6 +120,25 @@ function BillDetail({ billId, onChange }) {
 
   const subtotal = bill.items.reduce((sum, item) => sum + item.price, 0)
   const gap = Object.values(settlement.balances).reduce((sum, b) => sum + b, 0)
+  const overAmount = -gap
+  const changeValue = changeAmount !== '' ? changeAmount : overAmount.toFixed(2)
+
+  function recordChange(event) {
+    event.preventDefault()
+    if (changePerson === '') {
+      setError('Pick who took the change back')
+      return
+    }
+    send(
+      `${API}/bills/${billId}/change`,
+      'POST',
+      { person: changePerson, amount: Number(changeValue) },
+      () => {
+        setChangePerson('')
+        setChangeAmount('')
+      }
+    )
+  }
 
   return (
     <div>
@@ -158,16 +184,6 @@ function BillDetail({ billId, onChange }) {
         <p className="muted">Add the people above before adding items.</p>
       ) : (
         <form onSubmit={addItem}>
-          <input
-            value={itemName}
-            onChange={event => setItemName(event.target.value)}
-            placeholder="Item name"
-          />
-          <input
-            value={itemPrice}
-            onChange={event => setItemPrice(event.target.value)}
-            placeholder="Price"
-          />
           <div className="pick">
             <span className="muted">Shared by:</span>
             {bill.people.map(person => (
@@ -187,6 +203,16 @@ function BillDetail({ billId, onChange }) {
               Everyone
             </button>
           </div>
+          <input
+            value={itemName}
+            onChange={event => setItemName(event.target.value)}
+            placeholder="Item name"
+          />
+          <input
+            value={itemPrice}
+            onChange={event => setItemPrice(event.target.value)}
+            placeholder="Price"
+          />
           <button type="submit" className="primary">Add item</button>
         </form>
       )}
@@ -194,8 +220,21 @@ function BillDetail({ billId, onChange }) {
       <h3>Payments</h3>
       <ul>
         {bill.payments.map(payment => (
-          <li key={payment.id}>
-            {payment.person} paid ${payment.amount.toFixed(2)}
+          <li key={payment.id} className="split">
+            <span>
+              {payment.amount >= 0
+                ? `${payment.person} paid $${payment.amount.toFixed(2)}`
+                : `${payment.person} took $${Math.abs(payment.amount).toFixed(2)} back as change`}
+            </span>
+            <button
+              type="button"
+              className="remove-btn"
+              onClick={() => removePayment(payment)}
+              aria-label="Remove this payment"
+              title="Remove"
+            >
+              ×
+            </button>
           </li>
         ))}
       </ul>
@@ -246,11 +285,39 @@ function BillDetail({ billId, onChange }) {
       </div>
 
       <h3>Who owes who</h3>
-      {Math.abs(gap) > 0.01 && (
+      {gap > 0.01 && (
         <p className="warning">
-          Heads up: payments are ${Math.abs(gap).toFixed(2)}{' '}
-          {gap > 0 ? 'short of' : 'over'} the bill total.
+          Heads up: payments are ${gap.toFixed(2)} short of the bill total.
+          Add the missing payment above.
         </p>
+      )}
+      {gap < -0.01 && (
+        <div className="change-box">
+          <p>
+            Payments are ${overAmount.toFixed(2)} more than the bill total (tax and
+            tip included). If part of that was a tip, raise the tip above. Anything
+            else came back as change. Who took it?
+          </p>
+          <form onSubmit={recordChange}>
+            <select
+              value={changePerson}
+              onChange={event => setChangePerson(event.target.value)}
+            >
+              <option value="">Who took it back</option>
+              {bill.people.map(person => (
+                <option key={person.id} value={person.name}>
+                  {person.name}
+                </option>
+              ))}
+            </select>
+            <input
+              value={changeValue}
+              onChange={event => setChangeAmount(event.target.value)}
+              placeholder="Amount"
+            />
+            <button type="submit" className="primary">Record change</button>
+          </form>
+        </div>
       )}
       {settlement.transfers.length === 0 ? (
         <p>Nothing to settle yet.</p>

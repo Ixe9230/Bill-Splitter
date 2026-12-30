@@ -190,9 +190,9 @@ function App() {
     setSelectedId(id === selectedId ? null : id)
   }
 
-  const shown = bills.filter(bill =>
-    bill.title.toLowerCase().includes(search.trim().toLowerCase())
-  )
+  const shown = bills
+    .filter(bill => bill.title.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => b.id - a.id)
 
   return (
     <div className="app">
@@ -276,12 +276,6 @@ function App() {
                 }}
               >
                 <span className="cell-name">
-                  <span
-                    className="avatar"
-                    style={{ background: `hsl(${(bill.id * 47) % 360} 45% 42%)` }}
-                  >
-                    {bill.title.trim().charAt(0).toUpperCase()}
-                  </span>
                   <span className="truncate">{bill.title}</span>
                 </span>
                 <span className="col-people">{bill.people}</span>

@@ -218,6 +218,49 @@ def add_payment(bill_id):
         "amount": payment.amount_paid
     }), 201
 
+@app.route("/bills/<int:bill_id>/change", methods=["POST"])
+def add_change(bill_id):
+    bill = db.session.get(Bill, bill_id)
+    if bill is None:
+        return jsonify({"error": "bill not found"}), 404
+
+    data = request.get_json(silent=True) or {}
+    person_name = data.get("person")
+    amount = data.get("amount")
+
+    if not isinstance(person_name, str) or not person_name.strip():
+        return jsonify({"error": "person is required"}), 400
+    person_name = person_name.strip()
+
+    if isinstance(amount, bool) or not isinstance(amount, (int, float)) or amount <= 0:
+        return jsonify({"error": "amount must be a positive number"}), 400
+
+    person = next((p for p in people_on_bill(bill) if p.name == person_name), None)
+    if person is None:
+        return jsonify({"error": "that person is not on this bill"}), 400
+
+    payment = Payment(amount_paid=-amount, person=person, bill=bill)
+    db.session.add(payment)
+    db.session.commit()
+
+    return jsonify({
+        "id": payment.id,
+        "bill_id": bill.id,
+        "person": person.name,
+        "amount": payment.amount_paid
+    }), 201
+
+@app.route("/bills/<int:bill_id>/payments/<int:payment_id>", methods=["DELETE"])
+def delete_payment(bill_id, payment_id):
+    payment = db.session.get(Payment, payment_id)
+    if payment is None or payment.bill_id != bill_id:
+        return jsonify({"error": "payment not found"}), 404
+
+    db.session.delete(payment)
+    db.session.commit()
+
+    return jsonify({"deleted": payment_id})
+
 @app.route("/bills/<int:bill_id>")
 def get_bill(bill_id):
     bill = db.session.get(Bill, bill_id)
