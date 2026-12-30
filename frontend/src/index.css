@@ -139,27 +139,36 @@ div:has(> button) {
 }
 
 li:has(> button) {
-  display: flex;
-  gap: 8px;
+  position: relative;
   padding: 0;
   border: none;
   background: none;
 }
 
 li > button {
-  flex: 1;
-  padding: 12px 14px;
+  width: 100%;
+  padding: 12px 52px 12px 14px;
   text-align: left;
 }
 
 li > button.delete {
-  flex: 0 0 auto;
-  text-align: center;
-  color: var(--danger-text);
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
 }
 
 li > button.delete:hover {
-  border-color: var(--danger-text);
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 li > button.selected {

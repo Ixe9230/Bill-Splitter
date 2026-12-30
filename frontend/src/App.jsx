@@ -64,29 +64,6 @@ function App() {
             >
               {bill.title}
             </button>
-            <button className="delete" onClick={() => deleteBill(bill)}>
-              Delete
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      {selectedId && <BillDetail billId={selectedId} />}
-      {billToDelete && (
-        <div className="overlay" onClick={() => setBillToDelete(null)}>
-          <div
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            onClick={event => event.stopPropagation()}
-          >
-            <h2>Delete this bill?</h2>
-            <p>
-              "{billToDelete.title}" and all of its items and payments will be
-              deleted. This can't be undone.
-            </p>
-            <div className="modal-buttons">
-              <button onClick={() => setBillToDelete(null)}>Cancel</button>
             <button
               className="delete"
               onClick={() => setBillToDelete(bill)}
@@ -109,6 +86,30 @@ function App() {
                 <line x1="14" y1="11" x2="14" y2="17" />
               </svg>
             </button>
+          </li>
+        ))}
+      </ul>
+
+      {selectedId && <BillDetail billId={selectedId} />}
+
+      {billToDelete && (
+        <div className="overlay" onClick={() => setBillToDelete(null)}>
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            onClick={event => event.stopPropagation()}
+          >
+            <h2>Delete this bill?</h2>
+            <p>
+              "{billToDelete.title}" and all of its items and payments will be
+              deleted. This can't be undone.
+            </p>
+            <div className="modal-buttons">
+              <button onClick={() => setBillToDelete(null)}>Cancel</button>
+              <button className="danger" onClick={confirmDelete}>
+                Delete
+              </button>
             </div>
           </div>
         </div>
