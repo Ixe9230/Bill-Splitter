@@ -38,6 +38,8 @@ item_shares = db.Table('item_shares',
                        db.Column('person_id', db.Integer, db.ForeignKey('person.id'), primary_key=True),
                        db.Column('item_id', db.Integer, db.ForeignKey('item.id'), primary_key=True)
                        )
+with app.app_context():
+    db.create_all()
 
 def is_valid_rate(value):
     return (
@@ -258,6 +260,3 @@ def get_settlement(bill_id):
         "transfers": transfers
     })
 
-if __name__ == "__main__":
-    with app.app_context():
-        db.create_all()

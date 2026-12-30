@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import BillDetail from './BillDetail'
+import { API } from './config'
 
 function App() {
   const [bills, setBills] = useState([])
@@ -7,14 +8,14 @@ function App() {
   const [selectedId, setSelectedId] = useState(null)
 
   useEffect(() => {
-    fetch('http://localhost:5001/bills')
+    fetch(`${API}/bills`)
       .then(response => response.json())
       .then(data => setBills(data))
   }, [])
 
   function handleSubmit(event) {
     event.preventDefault()
-    fetch('http://localhost:5001/bills', {
+    fetch(`${API}/bills`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: title })

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 
-const API = 'http://localhost:5001'
+import { API } from './config'
 
 function BillDetail({ billId }) {
   const [bill, setBill] = useState(null)
