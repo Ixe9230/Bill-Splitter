@@ -5,7 +5,7 @@ A web app that splits a restaurant bill among a group. It handles shared items, 
 Built with a Flask REST API, a SQLite database, and a React frontend.
 
 <p align="center">
-  <img src="screenshots/bill-detail.png" alt="A bill open in Bill Splitter, showing people, items, payments, tip, and who owes who" width="800">
+  <img src="Screenshots/bill-detail.png" alt="A bill open in Bill Splitter, showing people, items, payments, tip, and who owes who" width="800">
 </p>
 
 ## Features
@@ -25,17 +25,17 @@ Built with a Flask REST API, a SQLite database, and a React frontend.
 ## Screenshots
 
 <p align="center">
-  <img src="screenshots/bills-list.png" alt="The list of bills" width="800">
+  <img src="Screenshots/bills-list.png" alt="The list of bills" width="800">
 </p>
 
 <p align="center">
-  <img src="screenshots/calculations.png" alt="The step-by-step calculations for each person" width="800">
+  <img src="Screenshots/calculations.png" alt="The step-by-step calculations for each person" width="800">
 </p>
 
 <p align="center">
-  <img src="screenshots/light-mode.png" alt="Light mode" width="400">
+  <img src="Screenshots/light-mode.png" alt="Light mode" width="400">
   &nbsp;&nbsp;
-  <img src="screenshots/mobile.png" alt="Phone layout" width="200">
+  <img src="Screenshots/mobile.png" alt="Phone layout" width="200">
 </p>
 
 ## Tech stack
