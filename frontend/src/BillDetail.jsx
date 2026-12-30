@@ -159,14 +159,15 @@ function BillDetail({ billId }) {
       </form>
 
       <h3>Tip</h3>
-      <p>Food total before tax: ${subtotal.toFixed(2)}</p>
-      <div>
+      <p className="muted">Food total before tax: ${subtotal.toFixed(2)}</p>
+      <div className="tip-presets">
         {[15, 18, 20].map(percent => (
           <button
             key={percent}
             onClick={() => setTipInput((subtotal * percent / 100).toFixed(2))}
           >
-            {percent}% = ${(subtotal * percent / 100).toFixed(2)}
+            <span className="tip-amount">${(subtotal * percent / 100).toFixed(2)}</span>
+            <span className="tip-percent">{percent}%</span>
           </button>
         ))}
       </div>
